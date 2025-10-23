@@ -20,13 +20,17 @@ linux:
 	$(call fbprint_b,"$(KERNEL_TREE) with $$curbrch") && \
 	$(call fbprint_n,"Compiler = `$(CROSS_COMPILE)gcc --version | head -1`") && \
 	if [ $(DESTARCH) = arm64 -a $(SOCFAMILY) = IMX ]; then \
-	    locarch=arm64; dtbstr=freescale/imx*.dtb; \
+	    locarch=arm64; \
+	    [ -z "$(KERNEL_DEVICETREE)" ] && KERNEL_DEVICETREE=freescale/imx*.dtb; \
 	elif [ $(DESTARCH) = arm64 -a $(SOCFAMILY) = LS ]; then \
-	    locarch=arm64; dtbstr=freescale/fsl*.dtb; extflags="DTC_FLAGS='-@'"; \
+	    locarch=arm64; extflags="DTC_FLAGS='-@'"; \
+	    [ -z "$(KERNEL_DEVICETREE)" ] && KERNEL_DEVICETREE=freescale/fsl*.dtb; \
 	elif [ $(DESTARCH) = arm32 -a $(SOCFAMILY) = LS ]; then \
-	    locarch=arm; dtbstr=ls*.dtb; \
+	    locarch=arm; \
+	    [ -z "$(KERNEL_DEVICETREE)" ] && KERNEL_DEVICETREE=freescale/ls*.dtb; \
 	elif [ $(DESTARCH) = arm32 -a $(SOCFAMILY) = IMX ]; then \
-	    locarch=arm; dtbstr=imx*.dtb; \
+	    locarch=arm; \
+	    [ -z "$(KERNEL_DEVICETREE)" ] && KERNEL_DEVICETREE=freescale/imx*.dtb; \
 	fi && \
 	opdir=$(KERNEL_OUTPUT_PATH)/$$curbrch && mkdir -p $$opdir/tmp && \
 	if [ "$(BUILDARG)" = "custom" ]; then \
@@ -58,7 +62,9 @@ linux:
 	fi && \
 	$(MAKE) -j$(JOBS) modules -C $(KERNEL_PATH) O=$$opdir $(LOG_MUTE) && \
 	$(MAKE) -j$(JOBS)  modules_install INSTALL_MOD_PATH=$$opdir/tmp -C $(KERNEL_PATH) O=$$opdir $(LOG_MUTE) && \
-	ls $$opdir/arch/$$locarch/boot/dts/$$dtbstr | xargs -I {} cp {} $(FBOUTDIR)/linux/$(KERNEL_TREE)/$(DESTARCH)/$(SOCFAMILY) && \
+	for dtb in $(KERNEL_DEVICETREE); do \
+		cp $$opdir/arch/$(DESTARCH)/boot/dts/$$dtb $(FBOUTDIR)/linux/$(KERNEL_TREE)/$(DESTARCH)/$(SOCFAMILY); \
+	done; \
 	ls -l $(FBOUTDIR)/linux/$(KERNEL_TREE)/$(DESTARCH)/$(SOCFAMILY) $(LOG_MUTE) && \
 	$(call fbprint_d,"$(KERNEL_TREE) $$curbrch in $(FBOUTDIR)/linux/$(KERNEL_TREE)/$(DESTARCH)/$(SOCFAMILY)")
 
