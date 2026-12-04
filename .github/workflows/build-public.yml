@@ -42,6 +42,10 @@ jobs:
         include:
           - machine: imx8mm-var-dart
             rootfs: desktop
+            kernel_provider: fslc-imx
+            uuu: true
+          - machine: imx8mm-var-dart
+            rootfs: desktop
             kernel_provider: imx
 
     steps:
@@ -152,7 +156,16 @@ jobs:
             KERNEL_PROVIDER=${{ matrix.kernel_provider }} bld host-dep
           '
 
+      - name: Build recovery SD image and UUU installer
+        if: matrix.uuu
+        run: |
+          docker exec "$CONTAINER_NAME" /bin/bash -c '
+            . setup.env || true
+            var_build_image imx8mm-var-dart debian:desktop "uboot linux" --uuu
+          '
+
       - name: Build U-Boot
+        if: ${{ !matrix.uuu }}
         run: |
           docker exec "$CONTAINER_NAME" /bin/bash -c '
             . setup.env || true
@@ -160,6 +173,7 @@ jobs:
           '
 
       - name: Build Linux
+        if: ${{ !matrix.uuu }}
         run: |
           docker exec "$CONTAINER_NAME" /bin/bash -c '
             . setup.env || true
@@ -167,6 +181,7 @@ jobs:
           '
 
       - name: Build root filesystem
+        if: ${{ !matrix.uuu }}
         run: |
           docker exec "$CONTAINER_NAME" /bin/bash -c '
             . setup.env || true
@@ -174,6 +189,7 @@ jobs:
           '
 
       - name: Build applications
+        if: ${{ !matrix.uuu }}
         run: |
           docker exec "$CONTAINER_NAME" /bin/bash -c '
             . setup.env || true
@@ -181,6 +197,7 @@ jobs:
           '
 
       - name: Merge applications into rootfs
+        if: ${{ !matrix.uuu }}
         run: |
           docker exec "$CONTAINER_NAME" /bin/bash -c '
             . setup.env || true
@@ -188,6 +205,7 @@ jobs:
           '
 
       - name: Merge boot partition and rootfs
+        if: ${{ !matrix.uuu }}
         run: |
           docker exec "$CONTAINER_NAME" /bin/bash -c '
             . setup.env || true
@@ -195,6 +213,7 @@ jobs:
           '
 
       - name: Create recovery SD-card image
+        if: ${{ !matrix.uuu }}
         run: |
           docker exec "$CONTAINER_NAME" /bin/bash -c '
             . setup.env || true
@@ -209,5 +228,14 @@ jobs:
             build_lsdk2412/images/var-recovery-image-${{ matrix.machine }}.img.zst
             build_lsdk2412/images/var-recovery-image-${{ matrix.machine }}.img.bmap
             build_lsdk2412/images/rootfs_lsdk2412_debian_${{ matrix.rootfs }}_arm64.tar.zst
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload packaged UUU installer
+        if: matrix.uuu
+        uses: actions/upload-artifact@v4
+        with:
+          name: debian-bookworm-6.6.52_24.12-${{ matrix.machine }}-${{ matrix.rootfs }}-${{ matrix.kernel_provider }}-uuu-${{ steps.short-sha.outputs.value }}
+          path: build_lsdk2412/images/var-uuu-installer-imx8mm-var-dart.tar.zst
           if-no-files-found: error
           retention-days: 90
