@@ -156,12 +156,13 @@ jobs:
             KERNEL_PROVIDER=${{ matrix.kernel_provider }} bld host-dep
           '
 
-      - name: Build recovery SD image and UUU installer
+      - name: Build recovery SD image, UUU installer, and Debian release package
         if: matrix.uuu
         run: |
           docker exec "$CONTAINER_NAME" /bin/bash -c '
             . setup.env || true
-            var_build_image imx8mm-var-dart debian:desktop "uboot linux" --uuu
+            var_build_image imx8mm-var-dart debian:desktop "uboot linux" \
+              --release-package var-release-package
           '
 
       - name: Build U-Boot
@@ -237,5 +238,14 @@ jobs:
         with:
           name: debian-bookworm-6.6.52_24.12-${{ matrix.machine }}-${{ matrix.rootfs }}-${{ matrix.kernel_provider }}-uuu-${{ steps.short-sha.outputs.value }}
           path: build_lsdk2412/images/var-uuu-installer-imx8mm-var-dart.tar.zst
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload Debian release package
+        if: matrix.uuu
+        uses: actions/upload-artifact@v4
+        with:
+          name: debian-bookworm-imx8mm-var-dart-desktop-release-${{ steps.short-sha.outputs.value }}
+          path: build_lsdk2412/images/release-packages/var-release-package.tar.zst
           if-no-files-found: error
           retention-days: 90
