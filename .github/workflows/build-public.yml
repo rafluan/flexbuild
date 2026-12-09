@@ -157,13 +157,18 @@ jobs:
           '
 
       - name: Build recovery SD image, UUU installer, and Debian release package
+        id: release-package
         if: matrix.uuu
+        env:
+          RELEASE_PACKAGE_NAME: debian-bookworm-6.6.52_24.12-${{ matrix.machine }}-${{ matrix.rootfs }}-${{ matrix.kernel_provider }}-${{ steps.short-sha.outputs.value }}-release
         run: |
-          docker exec "$CONTAINER_NAME" /bin/bash -c '
+          docker exec --env RELEASE_PACKAGE_NAME "$CONTAINER_NAME" /bin/bash -c '
             . setup.env || true
-            var_build_image imx8mm-var-dart debian:desktop "uboot linux" \
-              --release-package var-release-package
+            KERNEL_PROVIDER=${{ matrix.kernel_provider }} \
+              var_build_image "${{ matrix.machine }}" "debian:${{ matrix.rootfs }}" "uboot linux" \
+                --release-package "$RELEASE_PACKAGE_NAME"
           '
+          echo "filename=$RELEASE_PACKAGE_NAME.tar.zst" >> "$GITHUB_OUTPUT"
 
       - name: Build U-Boot
         if: ${{ !matrix.uuu }}
@@ -237,15 +242,15 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: debian-bookworm-6.6.52_24.12-${{ matrix.machine }}-${{ matrix.rootfs }}-${{ matrix.kernel_provider }}-uuu-${{ steps.short-sha.outputs.value }}
-          path: build_lsdk2412/images/var-uuu-installer-imx8mm-var-dart.tar.zst
+          path: build_lsdk2412/images/var-uuu-installer-${{ matrix.machine }}.tar.zst
           if-no-files-found: error
           retention-days: 90
 
       - name: Upload Debian release package
         if: matrix.uuu
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: debian-bookworm-imx8mm-var-dart-desktop-release-${{ steps.short-sha.outputs.value }}
-          path: build_lsdk2412/images/release-packages/var-release-package.tar.zst
+          path: build_lsdk2412/images/release-packages/${{ steps.release-package.outputs.filename }}
+          archive: false
           if-no-files-found: error
           retention-days: 90
